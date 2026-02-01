@@ -45,3 +45,16 @@ The system acts as a **clinical decision support tool** to assist pharmacists an
    - Side effects and safety warnings
 
 ---
+
+## 🤖 Machine Learning Components
+
+### 1. Handwriting Recognition
+- CNN-based pretrained OCR model
+- Trained on large handwritten text datasets (e.g., IAM, MNIST)
+
+### 2. Dosage Safety Classification
+- Rule-based + classification logic
+- Labels:
+  - Safe
+  - Over the recommended limit
+  - Below the recommended threshold
