@@ -58,3 +58,83 @@ The system acts as a **clinical decision support tool** to assist pharmacists an
   - Safe
   - Over the recommended limit
   - Below the recommended threshold
+
+### 3. Future Scope
+- Drug–drug interaction detection
+- Pediatric and weight-based dosage analysis
+- Multi-language prescription support
+
+---
+
+## 📊 Datasets Used
+
+### 1. Medicine Dosage Knowledge Base (Human Medicines Only)
+A curated dataset containing:
+- Medicine name
+- Maximum safe daily dosage
+- Maximum frequency per day
+- Side effects in case of overdose
+
+Sources:
+- DailyMed (NIH) – used as a reference
+- WHO Essential Medicines List
+
+> Note: The system is **strictly limited to human medicines**. Veterinary and pediatric dosage calculations are outside the scope of this project.
+
+### 2. Prescription Safety Dataset
+- Synthetic dataset generated using standard dosage rules
+- Used for validating dosage classification logic
+
+### 3. OCR Training Data
+- Pretrained OCR models trained on large handwritten datasets
+- No OCR model trained from scratch in this project
+
+---
+
+## ⚠️ Safety & Ethical Disclaimer
+This system is designed to **assist** pharmacists and patients by providing dosage verification and alerts.  
+It **does not replace professional medical judgment** or licensed healthcare practitioners.
+
+---
+
+## ✅ Key Benefits
+- Reduces medication and dosage-related errors
+- Enhances patient safety
+- Assists pharmacists with real-time alerts
+- Improves clarity and efficiency in healthcare workflows
+- Suitable for high-volume hospitals and rural clinics
+
+---
+
+## 🚧 Limitations
+- OCR accuracy depends on handwriting quality
+- Limited to medicines available in the dataset
+- Adult human dosage only
+- English language prescriptions only
+
+---
+
+## 🛠️ Tech Stack (Indicative)
+- **Backend:** Python, Flask/Django
+- **ML/OCR:** CNN-based OCR, NLP
+- **Frontend:** HTML, CSS, JavaScript (or React)
+- **Database:** CSV / SQLite / MySQL
+
+---
+
+## 📈 Future Enhancements
+- Drug–drug interaction detection
+- Mobile application support
+- Confidence scoring for OCR output
+- Multi-language prescription recognition
+- Integration with hospital management systems
+
+---
+
+## 👨‍⚕️ Project Domain
+Healthcare | Medical Safety | Artificial Intelligence | Machine Learning
+
+---
+
+## 📄 License
+This project is intended for **academic and research purposes only**.
