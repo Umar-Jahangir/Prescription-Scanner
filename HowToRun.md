@@ -286,3 +286,9 @@ This project is created with v0 and follows standard open-source practices.
 
 **Last Updated**: February 2026
 **Version**: 1.0
+
+
+If above one doesnt work use this:
+npm install -g pnpm
+pnpm install
+pnpm dev
