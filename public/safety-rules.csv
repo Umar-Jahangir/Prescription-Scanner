@@ -1,0 +1,11 @@
+Drug_Name,Dosage,Max_Daily_Limit_MG
+Digestive Care,"Ages 12 and up, take 6 drops by mouth (ages 0 to 11, give 3 drops) 15 minutes before meals or as needed",12.0
+Headache,"Ages 12 and up, take 6 drops by mouth (ages 0 to 11, give 3 drops) as needed",12.0
+Headache-Migraine,"Ages 12 and up, take 6 drops by mouth (ages 0 to 11, give 3 drops) as needed",12.0
+Prostate,"Adults, take 6 drops by mouth one to four times daily",6.0
+Ibuprofen,"Take 200-400mg every 4-6 hours as needed, maximum 3200mg daily",3200.0
+Acetaminophen,"Take 325-650mg every 4-6 hours as needed, maximum 4000mg daily",4000.0
+Amoxicillin,"250mg or 500mg every 8 hours depending on infection severity",2000.0
+Lisinopril,"10-40mg once daily",40.0
+Metformin,"500-2000mg daily in divided doses",2550.0
+Aspirin,"81-325mg once daily for maintenance, up to 4000mg for acute pain",4000.0
