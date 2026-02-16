@@ -5,6 +5,8 @@ export interface Drug {
   dosage: number;
   unit: string;
   frequency?: string;
+  indication?: string;
+  duration?: string;
   maxDailyLimit: number;
   isSafe: boolean;
   riskLevel: 'safe' | 'warning' | 'danger';
@@ -34,6 +36,8 @@ export async function loadSafetyDatabase(): Promise<Record<string, number>> {
     { name: 'Lisinopril', limit: 40.0 },
     { name: 'Metformin', limit: 2550.0 },
     { name: 'Aspirin', limit: 4000.0 },
+    { name: 'Dextrose', limit: 0.0 },
+    { name: 'ORS', limit: 0.0 },
   ];
 
   rules.forEach(rule => {
@@ -56,6 +60,8 @@ export function extractDrugsFromText(text: string): Drug[] {
     'lisinopril': 40.0,
     'metformin': 2550.0,
     'aspirin': 4000.0,
+    'dextrose': 0.0,
+    'ors': 0.0,
   };
 
   const drugs: Drug[] = [];
@@ -64,6 +70,9 @@ export function extractDrugsFromText(text: string): Drug[] {
   // Pattern to find dosages: number + unit (mg, g, ml, drops, tablets, etc.)
   const dosagePattern = /(\d+(?:\.\d+)?)\s*(mg|g|ml|drops?|tablets?|capsules?|pills?)/gi;
   const dosageMatches = Array.from(text.matchAll(dosagePattern));
+
+  const frequency = extractFrequency(textLower);
+  const duration = extractDuration(textLower);
 
   // Pattern to find drug names in the database
   Object.entries(safetyDatabase).forEach(([drugName, maxLimit]) => {
@@ -97,6 +106,8 @@ export function extractDrugsFromText(text: string): Drug[] {
         name: drugName.charAt(0).toUpperCase() + drugName.slice(1),
         dosage: dosageValue,
         unit,
+        frequency: frequency || undefined,
+        duration: duration || undefined,
         maxDailyLimit: maxLimit,
         isSafe,
         riskLevel,
@@ -106,6 +117,46 @@ export function extractDrugsFromText(text: string): Drug[] {
   });
 
   return drugs;
+}
+
+function extractFrequency(text: string): string | null {
+  const patterns = [
+    { regex: /\bstat\b/i, label: 'stat' },
+    { regex: /\bonce daily\b/i, label: 'once daily' },
+    { regex: /\btwice daily\b/i, label: 'twice daily' },
+    { regex: /\bthrice daily\b/i, label: 'three times daily' },
+    { regex: /\bevery\s+\d+\s+hours?\b/i, label: undefined },
+    { regex: /\bq\d+h\b/i, label: undefined },
+    { regex: /\bbid\b/i, label: 'twice daily' },
+    { regex: /\btid\b/i, label: 'three times daily' },
+    { regex: /\bqid\b/i, label: 'four times daily' },
+    { regex: /\bhs\b/i, label: 'at bedtime' },
+    { regex: /\bqhs\b/i, label: 'at bedtime' },
+  ];
+
+  for (const { regex, label } of patterns) {
+    const match = text.match(regex);
+    if (match) return label ?? match[0];
+  }
+  return null;
+}
+
+function extractDuration(text: string): string | null {
+  const patterns = [
+    /for\s+(\d+)\s+(day|days|week|weeks|month|months)\b/i,
+    /x\s*(\d+)\s*(day|days|week|weeks|month|months)\b/i,
+    /(\d+)\s*(day|days|week|weeks|month|months)\b/i,
+  ];
+
+  for (const regex of patterns) {
+    const match = text.match(regex);
+    if (match) {
+      const value = match[1];
+      const unit = match[2];
+      return `${value} ${unit}`;
+    }
+  }
+  return null;
 }
 
 // Normalize different units to mg

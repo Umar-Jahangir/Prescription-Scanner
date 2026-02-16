@@ -143,10 +143,19 @@ The application will run on `http://localhost:3000` in production mode.
 
 ## Environment Variables
 
-Currently, this project does not require any environment variables. All data is handled locally:
-- Safety rules are loaded from `public/safety-rules.csv`
-- Prescription history is stored in browser's local storage
-- Processing happens entirely on the client and server
+For OCR with Gemini, add the following to `.env.local`:
+```
+GEMINI_API_KEY=your_key_here
+```
+
+Notes:
+- The key is server-side only (do not expose it in client code).
+- OCR requests are sent from the Next.js API route to Gemini.
+
+For OpenFDA (optional), add:
+```
+OPENFDA_API_KEY=your_key_here
+```
 
 To add features requiring API keys (e.g., external OCR services), create a `.env.local` file:
 ```
