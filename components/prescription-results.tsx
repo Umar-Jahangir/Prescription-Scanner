@@ -9,9 +9,50 @@ import type { PrescriptionResult, Drug } from '@/lib/prescription-processor';
 
 interface PrescriptionResultsProps {
   result: PrescriptionResult;
+  imageUrl?: string;
 }
 
-export function PrescriptionResults({ result }: PrescriptionResultsProps) {
+export function PrescriptionResults({ result, imageUrl }: PrescriptionResultsProps) {
+  const getPrescribedText = (drug: Drug) => {
+    const hasDosage = drug.dosage > 0;
+    const hasFrequency = Boolean(drug.frequency);
+    if (!hasDosage && !hasFrequency) return 'Not specified';
+    const dosage = hasDosage ? `${drug.dosage} ${drug.unit}` : 'Not specified';
+    return hasFrequency ? `${dosage} • ${drug.frequency}` : dosage;
+  };
+
+  const getTimesPerDay = (drug: Drug) => {
+    const freq = drug.frequency?.toLowerCase() || '';
+    if (!freq) return 'Not specified';
+    if (freq.includes('once daily') || freq.includes('od')) return '1 time/day';
+    if (freq.includes('twice daily') || freq.includes('bid')) return '2 times/day';
+    if (freq.includes('three times daily') || freq.includes('thrice daily') || freq.includes('tid')) {
+      return '3 times/day';
+    }
+    if (freq.includes('four times daily') || freq.includes('qid')) return '4 times/day';
+    const everyHoursMatch = freq.match(/every\s+(\d+)\s+hours?/);
+    if (everyHoursMatch) {
+      const hours = Number(everyHoursMatch[1]);
+      if (hours > 0) {
+        const times = Math.round(24 / hours);
+        return `${times} times/day`;
+      }
+    }
+    if (freq.includes('q') && freq.includes('h')) {
+      const qh = freq.match(/q(\d+)h/);
+      if (qh) {
+        const hours = Number(qh[1]);
+        if (hours > 0) {
+          const times = Math.round(24 / hours);
+          return `${times} times/day`;
+        }
+      }
+    }
+    if (freq.includes('stat')) return '1 time (stat)';
+    if (freq.includes('bed')) return '1 time/day';
+    return 'Not specified';
+  };
+
   const getRiskIcon = (riskLevel: 'safe' | 'warning' | 'danger') => {
     switch (riskLevel) {
       case 'danger':
@@ -47,45 +88,6 @@ export function PrescriptionResults({ result }: PrescriptionResultsProps) {
 
   return (
     <div className="w-full space-y-6">
-      {/* Overall Risk Alert */}
-      <Alert className={`border-2 ${getOverallAlertColor()}`}>
-        <div className="flex items-center gap-2 mb-1">
-          {result.overallRisk === 'danger' && <AlertTriangle className="w-5 h-5" />}
-          {result.overallRisk === 'warning' && <AlertCircle className="w-5 h-5" />}
-          {result.overallRisk === 'safe' && <CheckCircle2 className="w-5 h-5" />}
-          <h2 className="font-bold text-lg">
-            {result.overallRisk === 'danger' && 'DANGEROUS PRESCRIPTION - REQUIRES REVIEW'}
-            {result.overallRisk === 'warning' && 'WARNING: POTENTIAL DOSAGE ISSUES'}
-            {result.overallRisk === 'safe' && 'SAFE PRESCRIPTION'}
-          </h2>
-        </div>
-        <AlertDescription>
-          {result.overallRisk === 'danger' &&
-            'This prescription contains dosages that significantly exceed safe limits. Please consult with a healthcare provider immediately before taking this medication.'}
-          {result.overallRisk === 'warning' &&
-            'One or more medications have dosages that may exceed recommended limits. Please verify with your pharmacist or doctor.'}
-          {result.overallRisk === 'safe' &&
-            'All medications in this prescription are within safe dosage limits. However, always follow your doctor\'s instructions.'}
-        </AlertDescription>
-      </Alert>
-
-      {/* Drugs Information */}
-      <div className="space-y-4">
-        <h3 className="text-xl font-bold text-gray-900">Medications Found:</h3>
-
-        {result.drugs.length === 0 ? (
-          <Card className="bg-gray-50 border-gray-200 p-6 text-center">
-            <p className="text-gray-600">
-              No recognized medications were found in the prescription text. Try uploading a clearer image or manually entering the prescription details.
-            </p>
-          </Card>
-        ) : (
-          result.drugs.map((drug, index) => (
-            <DrugCard key={index} drug={drug} getRiskIcon={getRiskIcon} getRiskColor={getRiskColor} />
-          ))
-        )}
-      </div>
-
       {/* Safety Tips */}
       <Card className="bg-blue-50 border-blue-200 p-6">
         <div className="flex gap-3">
@@ -101,6 +103,54 @@ export function PrescriptionResults({ result }: PrescriptionResultsProps) {
             </ul>
           </div>
         </div>
+      </Card>
+
+      {/* Prescription Image */}
+      {imageUrl && (
+        <Card className="bg-white border-gray-200 p-6">
+          <h4 className="font-semibold text-gray-900 mb-3">Prescription Image:</h4>
+          <img
+            src={imageUrl}
+            alt="Uploaded prescription"
+            className="w-full rounded-lg border-2 border-gray-200 max-h-96 object-contain"
+          />
+        </Card>
+      )}
+
+      {/* Medications Table */}
+      <Card className="bg-white border-gray-200 p-6">
+        <h4 className="font-semibold text-gray-900 mb-3">Medication Summary:</h4>
+        {result.drugs.length === 0 ? (
+          <p className="text-gray-600 text-sm">No medications to summarize.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm border-collapse">
+              <thead>
+                <tr className="text-left border-b border-gray-200">
+                  <th className="py-2 pr-4 font-semibold text-gray-900">Medicine</th>
+                  <th className="py-2 pr-4 font-semibold text-gray-900">Prescribed / Frequency</th>
+                  <th className="py-2 pr-4 font-semibold text-gray-900">Times Per Day</th>
+                  <th className="py-2 pr-4 font-semibold text-gray-900">Duration</th>
+                  <th className="py-2 font-semibold text-gray-900">What It Does</th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.drugs.map((drug, index) => (
+                  <tr key={`${drug.name}-${index}`} className="border-b border-gray-100">
+                    <td className="py-2 pr-4 text-gray-800 font-medium">{drug.name}</td>
+                    <td className="py-2 pr-4 text-gray-700">{getPrescribedText(drug)}</td>
+                    <td className="py-2 pr-4 text-gray-700">{getTimesPerDay(drug)}</td>
+                    <td className="py-2 pr-4 text-gray-700">{drug.duration || 'Not specified'}</td>
+                    <td className="py-2 text-gray-700">{drug.indication || 'Not found'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="text-xs text-gray-500 mt-3">
+          “What It Does” is sourced from OpenFDA drug labels and may be incomplete.
+        </p>
       </Card>
 
       {/* Extracted Text */}

@@ -14,10 +14,37 @@ interface PrescriptionUploadProps {
 export function PrescriptionUpload({ onTextExtracted, isLoading = false }: PrescriptionUploadProps) {
   const [uploadedImage, setUploadedImage] = useState<string | null>(null);
   const [extractedText, setExtractedText] = useState<string>('');
+  const [isOcrLoading, setIsOcrLoading] = useState(false);
+  const [ocrError, setOcrError] = useState<string | null>(null);
   const [showTextInput, setShowTextInput] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const runOcr = async (imageUrl: string) => {
+    setIsOcrLoading(true);
+    setOcrError(null);
+    setExtractedText('');
+
+    try {
+      const response = await fetch('/api/ocr', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageDataUrl: imageUrl }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data?.error || 'Failed to extract text.');
+      }
+
+      setExtractedText(data?.text || '');
+    } catch (error) {
+      setOcrError(error instanceof Error ? error.message : 'Failed to extract text.');
+    } finally {
+      setIsOcrLoading(false);
+    }
+  };
 
   const handleFileUpload = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -26,24 +53,10 @@ export function PrescriptionUpload({ onTextExtracted, isLoading = false }: Presc
       reader.onloadend = () => {
         const imageUrl = reader.result as string;
         setUploadedImage(imageUrl);
-        // Simulate OCR - in production this would use Tesseract.js or similar
-        simulateOCR(imageUrl);
+        runOcr(imageUrl);
       };
       reader.readAsDataURL(file);
     }
-  };
-
-  const simulateOCR = (imageUrl: string) => {
-    // This is a placeholder. In production, use Tesseract.js for actual OCR
-    // For now, we'll just show that text extraction is happening
-    const mockTexts = [
-      'Patient: John Doe\nRx: Ibuprofen 400mg\nFrequency: Every 6 hours, max 3200mg daily\nDosage: 400mg',
-      'Rx: Acetaminophen 500mg\nTake every 4-6 hours\nMax daily: 4000mg',
-      'Take Aspirin 325mg once daily for heart health\nMax daily: 4000mg',
-    ];
-    const randomText = mockTexts[Math.floor(Math.random() * mockTexts.length)];
-    setExtractedText(randomText);
-    onTextExtracted(randomText, imageUrl);
   };
 
   const handleTakePhoto = async () => {
@@ -67,7 +80,7 @@ export function PrescriptionUpload({ onTextExtracted, isLoading = false }: Presc
         context.drawImage(videoRef.current, 0, 0);
         const imageUrl = canvasRef.current.toDataURL('image/jpeg');
         setUploadedImage(imageUrl);
-        simulateOCR(imageUrl);
+        runOcr(imageUrl);
         // Stop camera
         const stream = videoRef.current.srcObject as MediaStream;
         stream?.getTracks().forEach(track => track.stop());
@@ -124,7 +137,7 @@ export function PrescriptionUpload({ onTextExtracted, isLoading = false }: Presc
                 accept="image/*"
                 onChange={handleFileUpload}
                 className="hidden"
-                disabled={isLoading}
+                disabled={isLoading || isOcrLoading}
               />
               <div className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-3 px-6 rounded-lg cursor-pointer transition-colors flex items-center justify-center gap-2 disabled:opacity-50">
                 <svg
@@ -147,7 +160,7 @@ export function PrescriptionUpload({ onTextExtracted, isLoading = false }: Presc
             <button
               onClick={handleTakePhoto}
               className="flex-1 sm:flex-none bg-white border-2 border-teal-600 text-teal-600 hover:bg-teal-50 font-medium py-3 px-6 rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
-              disabled={isLoading}
+              disabled={isLoading || isOcrLoading}
             >
               <svg
                 className="w-5 h-5"
@@ -177,7 +190,11 @@ export function PrescriptionUpload({ onTextExtracted, isLoading = false }: Presc
         <div id="camera-container" className="hidden mb-6">
           <video ref={videoRef} autoPlay className="w-full rounded-lg mb-4" />
           <canvas ref={canvasRef} className="hidden" />
-          <Button onClick={handleCapturePhoto} className="w-full bg-teal-600 hover:bg-teal-700">
+          <Button
+            onClick={handleCapturePhoto}
+            className="w-full bg-teal-600 hover:bg-teal-700"
+            disabled={isOcrLoading}
+          >
             Capture Photo
           </Button>
         </div>
@@ -214,6 +231,12 @@ export function PrescriptionUpload({ onTextExtracted, isLoading = false }: Presc
         {/* Preview and Text Extraction */}
         {uploadedImage && (
           <div className="space-y-6">
+            {ocrError && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>{ocrError}</AlertDescription>
+              </Alert>
+            )}
             <div>
               <h3 className="font-semibold text-gray-900 mb-3">Preview:</h3>
               <img
@@ -244,7 +267,7 @@ export function PrescriptionUpload({ onTextExtracted, isLoading = false }: Presc
                 />
               ) : (
                 <div className="bg-gray-50 p-4 rounded-lg border-2 border-gray-200 font-mono text-sm whitespace-pre-wrap max-h-32 overflow-y-auto">
-                  {extractedText}
+                  {isOcrLoading ? 'Extracting text...' : extractedText}
                 </div>
               )}
             </div>
@@ -252,7 +275,7 @@ export function PrescriptionUpload({ onTextExtracted, isLoading = false }: Presc
             <Button
               onClick={handleManualText}
               className="w-full bg-teal-600 hover:bg-teal-700 text-white font-semibold py-3"
-              disabled={isLoading || !extractedText.trim()}
+              disabled={isLoading || isOcrLoading || !extractedText.trim()}
             >
               {isLoading ? 'Analyzing...' : 'Analyze Prescription'}
             </Button>

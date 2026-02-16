@@ -10,10 +10,12 @@ export default function Home() {
   const [result, setResult] = useState<PrescriptionResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
 
   const handleTextExtracted = async (text: string, imageUrl: string) => {
     setIsLoading(true);
     setError(null);
+    setUploadedImageUrl(imageUrl || null);
 
     try {
       const response = await fetch('/api/analyze-prescription', {
@@ -41,6 +43,7 @@ export default function Home() {
   const handleReset = () => {
     setResult(null);
     setError(null);
+    setUploadedImageUrl(null);
   };
 
   return (
@@ -68,7 +71,7 @@ export default function Home() {
             <PrescriptionUpload onTextExtracted={handleTextExtracted} isLoading={isLoading} />
           ) : (
             <>
-              <PrescriptionResults result={result} />
+              <PrescriptionResults result={result} imageUrl={uploadedImageUrl || undefined} />
               <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center">
                 <Button
                   onClick={handleReset}
