@@ -6,17 +6,31 @@ export interface Drug {
   unit: string;
   frequency?: string;
   indication?: string;
+  adverseReactions?: string;
   duration?: string;
+  normalizedDosageMg?: number;
   maxDailyLimit: number;
   isSafe: boolean;
   riskLevel: 'safe' | 'warning' | 'danger';
   message: string;
 }
 
+export interface RiskAlert {
+  type: 'overdose' | 'missing_dosage' | 'missing_frequency' | 'high_frequency' | 'anomaly' | 'ml_risk';
+  severity: 'low' | 'medium' | 'high';
+  message: string;
+  drugName?: string;
+}
+
 export interface PrescriptionResult {
   extractedText: string;
   drugs: Drug[];
   overallRisk: 'safe' | 'warning' | 'danger';
+  alerts: RiskAlert[];
+  mlRisk?: {
+    risk: 'safe' | 'warning' | 'danger';
+    confidence: number;
+  };
   timestamp: Date;
 }
 
@@ -108,6 +122,7 @@ export function extractDrugsFromText(text: string): Drug[] {
         unit,
         frequency: frequency || undefined,
         duration: duration || undefined,
+        normalizedDosageMg: mgValue,
         maxDailyLimit: maxLimit,
         isSafe,
         riskLevel,
@@ -178,6 +193,7 @@ function normalizeDosageToMg(value: number, unit: string): number {
 // Main prescription analysis function
 export function analyzePrescription(extractedText: string): PrescriptionResult {
   const drugs = extractDrugsFromText(extractedText);
+  const alerts: RiskAlert[] = [];
 
   // Determine overall risk
   let overallRisk: 'safe' | 'warning' | 'danger' = 'safe';
@@ -187,10 +203,77 @@ export function analyzePrescription(extractedText: string): PrescriptionResult {
     overallRisk = 'warning';
   }
 
+  for (const drug of drugs) {
+    if (drug.riskLevel === 'danger') {
+      alerts.push({
+        type: 'overdose',
+        severity: 'high',
+        message: `${drug.name} dosage appears to exceed safe limits.`,
+        drugName: drug.name,
+      });
+    } else if (drug.riskLevel === 'warning') {
+      alerts.push({
+        type: 'overdose',
+        severity: 'medium',
+        message: `${drug.name} dosage may exceed recommended limits.`,
+        drugName: drug.name,
+      });
+    }
+
+    if (!drug.dosage || drug.dosage <= 0) {
+      alerts.push({
+        type: 'missing_dosage',
+        severity: 'medium',
+        message: `${drug.name} dosage is not specified.`,
+        drugName: drug.name,
+      });
+    }
+
+    if (!drug.frequency) {
+      alerts.push({
+        type: 'missing_frequency',
+        severity: 'low',
+        message: `${drug.name} frequency is not specified.`,
+        drugName: drug.name,
+      });
+    } else {
+      const timesPerDay = frequencyToTimesPerDay(drug.frequency);
+      if (timesPerDay && timesPerDay > 4) {
+        alerts.push({
+          type: 'high_frequency',
+          severity: 'medium',
+          message: `${drug.name} frequency appears high (${timesPerDay} times/day).`,
+          drugName: drug.name,
+        });
+      }
+    }
+  }
+
   return {
     extractedText,
     drugs,
     overallRisk,
+    alerts,
     timestamp: new Date(),
   };
+}
+
+function frequencyToTimesPerDay(frequency: string): number | null {
+  const freq = frequency.toLowerCase();
+  if (freq.includes('once daily') || freq.includes('od')) return 1;
+  if (freq.includes('twice daily') || freq.includes('bid')) return 2;
+  if (freq.includes('three times daily') || freq.includes('thrice daily') || freq.includes('tid')) return 3;
+  if (freq.includes('four times daily') || freq.includes('qid')) return 4;
+  const everyHoursMatch = freq.match(/every\s+(\d+)\s+hours?/);
+  if (everyHoursMatch) {
+    const hours = Number(everyHoursMatch[1]);
+    if (hours > 0) return Math.round(24 / hours);
+  }
+  const qh = freq.match(/q(\d+)h/);
+  if (qh) {
+    const hours = Number(qh[1]);
+    if (hours > 0) return Math.round(24 / hours);
+  }
+  if (freq.includes('stat') || freq.includes('bed')) return 1;
+  return null;
 }
