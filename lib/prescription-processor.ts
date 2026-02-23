@@ -7,6 +7,7 @@ export interface Drug {
   frequency?: string;
   indication?: string;
   adverseReactions?: string;
+  indicationSource?: 'openfda' | 'gemini' | 'none';
   duration?: string;
   normalizedDosageMg?: number;
   maxDailyLimit: number;

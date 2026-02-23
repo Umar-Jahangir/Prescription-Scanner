@@ -35,6 +35,8 @@ const truncateSentence = (text: string, max = 180) => {
   return `${slice.trim()}…`;
 };
 
+const geminiCache = new Map<string, { indication?: string; adverseReactions?: string }>();
+
 const fetchIndication = async (drugName: string) => {
   const apiKey = process.env.OPENFDA_API_KEY;
   const query = [
@@ -65,6 +67,68 @@ const fetchIndication = async (drugName: string) => {
       indication: indication ? truncateSentence(indication) : undefined,
       adverseReactions: adverse ? truncateSentence(adverse) : undefined,
     };
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timeout);
+  }
+};
+
+const fetchGeminiInfo = async (drugName: string) => {
+  const cached = geminiCache.get(drugName);
+  if (cached) return cached;
+
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return undefined;
+
+  const prompt =
+    `Provide a concise, non-clinical summary for a medication called "${drugName}". ` +
+    `Return JSON with keys: indication (what it is commonly used for), adverse_reactions (common side effects). ` +
+    `If unknown, use "Not found". Keep each field under 160 characters.`;
+
+  const payload = {
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: { temperature: 0.2 },
+  };
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+
+  try {
+    const response = await fetch(
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      },
+    );
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) return undefined;
+
+    const text =
+      data?.candidates?.[0]?.content?.parts
+        ?.map((part: { text?: string }) => part.text || '')
+        .join('') || '';
+
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    const parsed = jsonMatch ? JSON.parse(jsonMatch[0]) : null;
+    if (!parsed) return undefined;
+
+    const indication = typeof parsed.indication === 'string' ? parsed.indication : undefined;
+    const adverse = typeof parsed.adverse_reactions === 'string' ? parsed.adverse_reactions : undefined;
+    const result = {
+      indication: indication ? truncateSentence(indication, 160) : undefined,
+      adverseReactions: adverse ? truncateSentence(adverse, 160) : undefined,
+    };
+
+    geminiCache.set(drugName, result);
+    return result;
   } catch {
     return undefined;
   } finally {
@@ -122,10 +186,25 @@ export async function POST(request: NextRequest) {
       const enrichedDrugs = await Promise.all(
         result.drugs.map(async (drug) => {
           const info = await fetchIndication(drug.name.toLowerCase());
+          let indication = info?.indication || 'Not found';
+          let adverseReactions = info?.adverseReactions || 'Not found';
+          let indicationSource: 'openfda' | 'gemini' | 'none' =
+            info?.indication || info?.adverseReactions ? 'openfda' : 'none';
+
+          if (indication === 'Not found' && adverseReactions === 'Not found') {
+            const gemini = await fetchGeminiInfo(drug.name);
+            if (gemini?.indication || gemini?.adverseReactions) {
+              indication = gemini?.indication || 'Not found';
+              adverseReactions = gemini?.adverseReactions || 'Not found';
+              indicationSource = 'gemini';
+            }
+          }
+
           return {
             ...drug,
-            indication: info?.indication || 'Not found',
-            adverseReactions: info?.adverseReactions || 'Not found',
+            indication,
+            adverseReactions,
+            indicationSource,
           };
         }),
       );

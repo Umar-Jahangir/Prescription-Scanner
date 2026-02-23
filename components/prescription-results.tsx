@@ -157,6 +157,14 @@ export function PrescriptionResults({ result, imageUrl }: PrescriptionResultsPro
                               <span className="font-semibold text-gray-900">Side Effects:</span>{' '}
                               {drug.adverseReactions || 'Not found'}
                             </div>
+                            <div>
+                              <span className="font-semibold text-gray-900">Info Source:</span>{' '}
+                              {drug.indicationSource === 'openfda'
+                                ? 'OpenFDA'
+                                : drug.indicationSource === 'gemini'
+                                  ? 'G‑OCR summary'
+                                  : 'Not found'}
+                            </div>
                           </div>
                         </td>
                       </tr>
