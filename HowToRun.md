@@ -152,6 +152,24 @@ Notes:
 - The key is server-side only (do not expose it in client code).
 - OCR requests are sent from the Next.js API route to Gemini.
 
+For local ML risk scoring:
+- Ensure `python3` is available on your system.
+- The model runs from `Backend/ml_risk_classifier.py` and requires no extra Python packages.
+- To train on the top 5k most common drugs:
+  1. Build top 5k list from the CMS dataset:
+     ```
+     python3 Backend/build_top5k.py
+     ```
+  2. Fetch OpenFDA labels for those drugs (takes time):
+     ```
+     OPENFDA_API_KEY=your_key_here python3 Backend/fetch_openfda_labels.py
+     ```
+  3. Build ML training data:
+     ```
+     python3 Backend/build_ml_training_data.py
+     ```
+  4. The classifier will automatically use `data/ml_training.jsonl` if present.
+
 For OpenFDA (optional), add:
 ```
 OPENFDA_API_KEY=your_key_here

@@ -9,9 +9,10 @@ import { AlertCircle } from 'lucide-react';
 interface PrescriptionUploadProps {
   onTextExtracted: (text: string, imageUrl: string) => void;
   isLoading?: boolean;
+  ocrProvider: 'ocr' | 'g-ocr';
 }
 
-export function PrescriptionUpload({ onTextExtracted, isLoading = false }: PrescriptionUploadProps) {
+export function PrescriptionUpload({ onTextExtracted, isLoading = false, ocrProvider }: PrescriptionUploadProps) {
   const [uploadedImage, setUploadedImage] = useState<string | null>(null);
   const [extractedText, setExtractedText] = useState<string>('');
   const [isOcrLoading, setIsOcrLoading] = useState(false);
@@ -30,7 +31,7 @@ export function PrescriptionUpload({ onTextExtracted, isLoading = false }: Presc
       const response = await fetch('/api/ocr', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageDataUrl: imageUrl }),
+        body: JSON.stringify({ imageDataUrl: imageUrl, provider: ocrProvider }),
       });
 
       const data = await response.json().catch(() => ({}));

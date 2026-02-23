@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PrescriptionUpload } from '@/components/prescription-upload';
 import { PrescriptionResults } from '@/components/prescription-results';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,28 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
+  const [ocrProvider, setOcrProvider] = useState<'ocr' | 'g-ocr'>('g-ocr');
+  const [geminiAvailable, setGeminiAvailable] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+    fetch('/api/ocr/status')
+      .then((res) => res.json())
+      .then((data) => {
+        if (!isMounted) return;
+        const available = Boolean(data?.geminiAvailable);
+        setGeminiAvailable(available);
+        if (!available && ocrProvider === 'g-ocr') {
+          setOcrProvider('ocr');
+        }
+      })
+      .catch(() => {
+        if (isMounted) setGeminiAvailable(false);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [ocrProvider]);
 
   const handleTextExtracted = async (text: string, imageUrl: string) => {
     setIsLoading(true);
@@ -50,13 +72,31 @@ export default function Home() {
     <main className="min-h-screen bg-gradient-to-br from-teal-50 via-green-50 to-emerald-50">
       <div className="container mx-auto px-4 py-8 md:py-12">
         {/* Header */}
-        <div className="text-center mb-12">
+        <div className="flex flex-col gap-4 mb-12">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <label className="text-sm font-semibold text-gray-700">OCR Mode</label>
+              <select
+                value={ocrProvider}
+                onChange={(e) => setOcrProvider(e.target.value as 'ocr' | 'g-ocr')}
+                className="border border-gray-300 rounded-md px-3 py-1 text-sm bg-white"
+              >
+                <option value="ocr">OCR</option>
+                <option value="g-ocr" disabled={!geminiAvailable}>
+                  G-OCR
+                </option>
+              </select>
+            </div>
+            <div />
+          </div>
+          <div className="text-center">
           <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-3">
             Scan Prescription
           </h1>
           <p className="text-gray-700 text-lg max-w-2xl mx-auto">
             Upload or scan your prescription to extract text and check for safe dosage limits
           </p>
+          </div>
         </div>
 
         {/* Main Content */}
@@ -68,7 +108,11 @@ export default function Home() {
           )}
 
           {!result ? (
-            <PrescriptionUpload onTextExtracted={handleTextExtracted} isLoading={isLoading} />
+            <PrescriptionUpload
+              onTextExtracted={handleTextExtracted}
+              isLoading={isLoading}
+              ocrProvider={ocrProvider}
+            />
           ) : (
             <>
               <PrescriptionResults result={result} imageUrl={uploadedImageUrl || undefined} />

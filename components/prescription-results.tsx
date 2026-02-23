@@ -1,10 +1,9 @@
 'use client';
 
-import React from "react"
+import React, { useState } from "react"
 
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
-import { AlertTriangle, AlertCircle, CheckCircle2, Heart } from 'lucide-react';
+import { Heart } from 'lucide-react';
 import type { PrescriptionResult, Drug } from '@/lib/prescription-processor';
 
 interface PrescriptionResultsProps {
@@ -13,6 +12,7 @@ interface PrescriptionResultsProps {
 }
 
 export function PrescriptionResults({ result, imageUrl }: PrescriptionResultsProps) {
+  const [expandedDrug, setExpandedDrug] = useState<string | null>(null);
   const getPrescribedText = (drug: Drug) => {
     const hasDosage = drug.dosage > 0;
     const hasFrequency = Boolean(drug.frequency);
@@ -53,41 +53,31 @@ export function PrescriptionResults({ result, imageUrl }: PrescriptionResultsPro
     return 'Not specified';
   };
 
-  const getRiskIcon = (riskLevel: 'safe' | 'warning' | 'danger') => {
-    switch (riskLevel) {
-      case 'danger':
-        return <AlertTriangle className="w-5 h-5 text-red-600" />;
-      case 'warning':
-        return <AlertCircle className="w-5 h-5 text-yellow-600" />;
-      case 'safe':
-        return <CheckCircle2 className="w-5 h-5 text-green-600" />;
-    }
-  };
-
-  const getRiskColor = (riskLevel: 'safe' | 'warning' | 'danger') => {
-    switch (riskLevel) {
-      case 'danger':
-        return 'bg-red-50 border-red-200';
-      case 'warning':
-        return 'bg-yellow-50 border-yellow-200';
-      case 'safe':
-        return 'bg-green-50 border-green-200';
-    }
-  };
-
-  const getOverallAlertColor = () => {
-    switch (result.overallRisk) {
-      case 'danger':
-        return 'bg-red-100 border-red-300 text-red-800';
-      case 'warning':
-        return 'bg-yellow-100 border-yellow-300 text-yellow-800';
-      case 'safe':
-        return 'bg-green-100 border-green-300 text-green-800';
-    }
+  const getAlertStyle = (severity: 'low' | 'medium' | 'high') => {
+    if (severity === 'high') return 'bg-red-50 border-red-200 text-red-800';
+    if (severity === 'medium') return 'bg-yellow-50 border-yellow-200 text-yellow-800';
+    return 'bg-blue-50 border-blue-200 text-blue-800';
   };
 
   return (
     <div className="w-full space-y-6">
+      {/* Alerts */}
+      {result.alerts.length > 0 && (
+        <Card className="bg-white border-gray-200 p-6">
+          <h4 className="font-semibold text-gray-900 mb-3">Alerts:</h4>
+          <div className="space-y-2">
+            {result.alerts.map((alert, index) => (
+              <div
+                key={`${alert.type}-${index}`}
+                className={`border rounded-md px-3 py-2 text-sm ${getAlertStyle(alert.severity)}`}
+              >
+                {alert.message}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       {/* Safety Tips */}
       <Card className="bg-blue-50 border-blue-200 p-6">
         <div className="flex gap-3">
@@ -132,17 +122,54 @@ export function PrescriptionResults({ result, imageUrl }: PrescriptionResultsPro
                   <th className="py-2 pr-4 font-semibold text-gray-900">Times Per Day</th>
                   <th className="py-2 pr-4 font-semibold text-gray-900">Duration</th>
                   <th className="py-2 font-semibold text-gray-900">What It Does</th>
+                  <th className="py-2 pl-4 font-semibold text-gray-900">Details</th>
                 </tr>
               </thead>
               <tbody>
                 {result.drugs.map((drug, index) => (
-                  <tr key={`${drug.name}-${index}`} className="border-b border-gray-100">
-                    <td className="py-2 pr-4 text-gray-800 font-medium">{drug.name}</td>
-                    <td className="py-2 pr-4 text-gray-700">{getPrescribedText(drug)}</td>
-                    <td className="py-2 pr-4 text-gray-700">{getTimesPerDay(drug)}</td>
-                    <td className="py-2 pr-4 text-gray-700">{drug.duration || 'Not specified'}</td>
-                    <td className="py-2 text-gray-700">{drug.indication || 'Not found'}</td>
-                  </tr>
+                  <React.Fragment key={`${drug.name}-${index}`}>
+                    <tr className="border-b border-gray-100">
+                      <td className="py-2 pr-4 text-gray-800 font-medium">{drug.name}</td>
+                      <td className="py-2 pr-4 text-gray-700">{getPrescribedText(drug)}</td>
+                      <td className="py-2 pr-4 text-gray-700">{getTimesPerDay(drug)}</td>
+                      <td className="py-2 pr-4 text-gray-700">{drug.duration || 'Not specified'}</td>
+                      <td className="py-2 text-gray-700">{drug.indication || 'Not found'}</td>
+                      <td className="py-2 pl-4">
+                        <button
+                          className="text-teal-700 hover:text-teal-900 font-medium"
+                          onClick={() =>
+                            setExpandedDrug(expandedDrug === drug.name ? null : drug.name)
+                          }
+                        >
+                          {expandedDrug === drug.name ? 'Hide' : 'View'}
+                        </button>
+                      </td>
+                    </tr>
+                    {expandedDrug === drug.name && (
+                      <tr className="border-b border-gray-100 bg-gray-50">
+                        <td className="py-3 px-2 text-sm text-gray-700" colSpan={6}>
+                          <div className="grid gap-2">
+                            <div>
+                              <span className="font-semibold text-gray-900">Max Daily Limit:</span>{' '}
+                              {drug.maxDailyLimit > 0 ? `${drug.maxDailyLimit} mg` : 'Not specified'}
+                            </div>
+                            <div>
+                              <span className="font-semibold text-gray-900">Side Effects:</span>{' '}
+                              {drug.adverseReactions || 'Not found'}
+                            </div>
+                            <div>
+                              <span className="font-semibold text-gray-900">Info Source:</span>{' '}
+                              {drug.indicationSource === 'openfda'
+                                ? 'OpenFDA'
+                                : drug.indicationSource === 'gemini'
+                                  ? 'G‑OCR summary'
+                                  : 'Not found'}
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
                 ))}
               </tbody>
             </table>
